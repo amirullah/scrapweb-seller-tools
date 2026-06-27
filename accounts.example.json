@@ -1,0 +1,14 @@
+[
+  {
+    "id": "markaz",
+    "label": "MarkazMall (login utama)",
+    "port": 9222,
+    "profile": ".vivaldi-profile"
+  },
+  {
+    "id": "akun2",
+    "label": "Toko Kedua (login lain)",
+    "port": 9223,
+    "profile": ".vivaldi-profile-2"
+  }
+]

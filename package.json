@@ -1,0 +1,17 @@
+{
+  "name": "scrapweb",
+  "version": "1.0.0",
+  "description": "Web app lokal untuk scraping data pesanan Tokopedia Seller memakai sesi login Vivaldi sendiri",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.19.2",
+    "ws": "^8.21.0"
+  },
+  "devDependencies": {
+    "xlsx": "^0.18.5"
+  }
+}

@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ScrapWeb — Scraper Pesanan Tokopedia Seller</title>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --muted: #94a3b8; --text: #e2e8f0;
+    --accent: #22c55e; --accent2: #16a34a; --danger: #ef4444; --warn: #f59e0b;
+    --line: #334155;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Segoe UI", system-ui, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.5;
+  }
+  header {
+    padding: 20px 24px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 18px; margin: 0; }
+  .pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); }
+  .pill.on { background: rgba(34,197,94,.15); color: var(--accent); border-color: var(--accent); }
+  .pill.off { background: rgba(239,68,68,.15); color: var(--danger); border-color: var(--danger); }
+  #account-select {
+    padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: #0b1220; color: var(--text); font-size: 13px; font-family: inherit;
+  }
+  .acc-row {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 12px 0; border-bottom: 1px solid var(--line);
+  }
+  .acc-row:last-child { border-bottom: none; }
+  .acc-name { font-weight: 600; min-width: 140px; }
+  .acc-meta { font-size: 12px; color: var(--muted); }
+  .acc-row .spacer { flex: 1; }
+  .acc-row button { padding: 8px 12px; font-size: 13px; }
+  .btn-sm { padding: 6px 10px !important; font-size: 12px !important; }
+  .acc-empty { color: var(--muted); font-size: 13px; padding: 10px 0; }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  input[type=text], textarea {
+    width: 100%; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--line);
+    background: #0b1220; color: var(--text); font-size: 14px; font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 110px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .row > div { flex: 1; min-width: 220px; }
+  button {
+    padding: 12px 18px; border-radius: 8px; border: none; cursor: pointer;
+    background: var(--accent2); color: white; font-size: 14px; font-weight: 600;
+  }
+  button:hover { background: var(--accent); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; width: 160px; }
+  .products th, .bulk-table th { width: auto; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  pre {
+    background: #0b1220; border: 1px solid var(--line); border-radius: 8px; padding: 14px;
+    overflow: auto; max-height: 420px; font-size: 12px; color: #cbd5e1;
+  }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .msg { padding: 12px 14px; border-radius: 8px; font-size: 14px; margin-bottom: 16px; }
+  .msg.err { background: rgba(239,68,68,.12); border: 1px solid var(--danger); color: #fca5a5; }
+  .msg.warn { background: rgba(245,158,11,.12); border: 1px solid var(--warn); color: #fcd34d; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .ep { font-size: 11px; color: var(--muted); word-break: break-all; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .spinner { display:inline-block; width:14px; height:14px; border:2px solid #fff; border-top-color:transparent; border-radius:50%; animation:spin .7s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Tab */
+  .tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
+  .tab-btn {
+    display: inline-block; padding: 10px 20px; background: none; border: none;
+    border-bottom: 2px solid transparent; color: var(--muted);
+    font-size: 14px; font-weight: 600; cursor: pointer; margin-bottom: -1px;
+    user-select: none;
+  }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-btn:hover { color: var(--text); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Progress bulk */
+  .progress-list { list-style: none; padding: 0; margin: 0 0 16px; }
+  .progress-list li {
+    display: flex; align-items: center; gap: 10px; padding: 8px 0;
+    border-bottom: 1px solid var(--line); font-size: 13px;
+  }
+  .progress-list li:last-child { border-bottom: none; }
+  .badge {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px; flex-shrink: 0;
+    border: 1px solid var(--line);
+  }
+  .badge.wait { color: var(--muted); }
+  .badge.running { background: rgba(245,158,11,.15); color: var(--warn); border-color: var(--warn); }
+  .badge.ok { background: rgba(34,197,94,.15); color: var(--accent); border-color: var(--accent); }
+  .badge.fail { background: rgba(239,68,68,.15); color: var(--danger); border-color: var(--danger); }
+  .pbar-wrap { background: var(--line); border-radius: 4px; height: 6px; margin-bottom: 12px; overflow: hidden; }
+  .pbar { height: 100%; background: var(--accent); transition: width .3s; border-radius: 4px; }
+
+  /* Bulk result table */
+  .bulk-table { font-size: 13px; }
+  .bulk-table td { vertical-align: middle; }
+  .bulk-table tr.row-ok:hover { background: rgba(255,255,255,.03); cursor: pointer; }
+  .bulk-table tr.row-err td { color: var(--danger); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛒 ScrapWeb — Pesanan Seller</h1>
+  <select id="account-select" title="Pilih akun" style="display:none"></select>
+  <span id="status" class="pill off">Mengecek Vivaldi…</span>
+  <span id="account-status" style="font-size:12px;color:var(--muted)"></span>
+  <button id="btn-manage" class="ghost" style="margin-left:auto;padding:8px 12px;font-size:13px">⚙ Kelola Akun</button>
+</header>
+
+<main>
+  <!-- ===== PANEL KELOLA AKUN ===== -->
+  <div id="account-panel" class="card" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px">
+      <h2 style="margin:0">⚙ Kelola Akun</h2>
+      <button class="ghost" id="btn-add-account">➕ Tambah Akun</button>
+    </div>
+    <div id="account-list"></div>
+    <p class="hint">💡 Alur: <b>Buka &amp; Login</b> (jendela muncul, login dgn captcha/OTP sekali saja) → <b>Cek Login</b> (jendela otomatis <b>disembunyikan</b>, scraping tetap jalan tanpa jendela mengganggu).
+      Login Tokopedia wajib captcha + OTP, jadi langkah login pertama tetap perlu jendela. Setelah itu sesi tersimpan — tak perlu login ulang.
+      <b>Password tidak pernah disimpan</b> aplikasi. Tiap akun = login terpisah (port &amp; profil sendiri).</p>
+  </div>
+
+  <div class="tabs">
+    <span class="tab-btn active" data-tab="single">Satu Order</span>
+    <span class="tab-btn" data-tab="bulk">Bulk (Banyak Order)</span>
+    <span class="tab-btn" data-tab="jaknot">Produk JakNot (SKU)</span>
+    <span class="tab-btn" data-tab="jakmall">Pesanan Jakmall</span>
+  </div>
+
+  <!-- ===== TAB SINGLE ===== -->
+  <div id="tab-single" class="tab-panel active">
+    <div class="card">
+      <div class="row">
+        <div>
+          <label for="order">Nomor Order atau URL lengkap</label>
+          <input id="order" type="text" placeholder="579364872927478852  atau  https://seller-id.tokopedia.com/order/detail?order_no=..." />
+        </div>
+        <button id="btn">Ambil Data</button>
+      </div>
+      <div class="hint">
+        Pastikan <b>Vivaldi mode debug</b> sudah berjalan (jalankan <code>start-vivaldi-debug.bat</code>) dan Anda sudah login Tokopedia Seller di jendela itu.
+      </div>
+    </div>
+    <div id="out"></div>
+  </div>
+
+  <!-- ===== TAB BULK ===== -->
+  <div id="tab-bulk" class="tab-panel">
+    <!-- Panel resume: muncul kalau ada job sebelumnya yang terhenti di tengah -->
+    <div id="bulk-resume-panel" style="display:none" class="card">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <span id="bulk-resume-info" style="flex:1;font-size:14px"></span>
+        <button id="btn-continue" style="background:var(--warn);color:#000;border:none;padding:8px 18px;border-radius:6px;font-weight:700;cursor:pointer;font-size:14px">▶ Lanjutkan</button>
+        <button class="ghost" id="btn-cancel-job" style="font-size:12px;color:var(--danger)">✕ Batalkan</button>
+      </div>
+    </div>
+    <!-- Form input — selalu tampil, siap menerima order apa pun -->
+    <div class="card" id="bulk-input-card" style="display:none">
+      <label for="bulk-orders">Daftar Nomor Order <span style="color:var(--muted)">(satu per baris atau pisah koma)</span></label>
+      <textarea id="bulk-orders" autocomplete="off" placeholder="579364872927478852&#10;579359274735797303&#10;..."></textarea>
+      <div class="row" style="margin-top:10px">
+        <button id="btn-bulk">Mulai Scraping Bulk</button>
+        <button id="btn-stop-bulk" style="display:none;background:var(--danger)">■ Stop</button>
+        <span id="bulk-count" style="font-size:13px;color:var(--muted);align-self:center"></span>
+      </div>
+      <div class="hint">Setiap order diproses satu per satu (~5–15 detik per order). Tab Vivaldi akan berpindah selama proses. Kalau berhenti di tengah, progres tersimpan & bisa dilanjutkan.</div>
+    </div>
+    <div id="bulk-out"></div>
+  </div>
+
+  <!-- ===== TAB JAKNOT (scrape produk by SKU) ===== -->
+  <div id="tab-jaknot" class="tab-panel">
+    <!-- Panel resume kalau scrape SKU terhenti -->
+    <div id="jn-resume-panel" style="display:none" class="card">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <span id="jn-resume-info" style="flex:1;font-size:14px"></span>
+        <button id="jn-btn-continue" style="background:var(--warn);color:#000;border:none;padding:8px 18px;border-radius:6px;font-weight:700;cursor:pointer;font-size:14px">▶ Lanjutkan</button>
+        <button class="ghost" id="jn-btn-cancel" style="font-size:12px;color:var(--danger)">✕ Batalkan</button>
+      </div>
+    </div>
+    <div class="card">
+      <label for="jn-skus">Daftar Kode SKU Jakarta Notebook <span style="color:var(--muted)">(satu per baris atau pisah koma)</span></label>
+      <textarea id="jn-skus" autocomplete="off" placeholder="OMSEJMBK&#10;7CRS06BK&#10;OMSE6GRE&#10;..."></textarea>
+      <div class="row" style="margin-top:10px">
+        <button id="jn-btn-scrape">Mulai Scrape SKU</button>
+        <button id="jn-btn-stop" style="display:none;background:var(--danger)">■ Stop</button>
+        <button class="ghost" id="jn-btn-export" style="font-size:13px;display:none">⬇️ Download Excel (format Master)</button>
+        <span id="jn-count" style="font-size:13px;color:var(--muted);align-self:center"></span>
+      </div>
+      <div class="hint">Tiap SKU dicari di jakartanotebook.com lalu dibuka halaman detailnya untuk ambil nama, harga, berat, volume, varian & status stok. Output sesuai format Master Product. Berhenti di tengah → progres tersimpan & bisa dilanjutkan.</div>
+    </div>
+    <div id="jn-out"></div>
+  </div>
+
+  <!-- ===== TAB JAKMALL (scrape pesanan mitra) ===== -->
+  <div id="tab-jakmall" class="tab-panel">
+    <div id="jm-resume-panel" style="display:none" class="card">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <span id="jm-resume-info" style="flex:1;font-size:14px"></span>
+        <button id="jm-btn-continue" style="background:var(--warn);color:#000;border:none;padding:8px 18px;border-radius:6px;font-weight:700;cursor:pointer;font-size:14px">▶ Lanjutkan</button>
+        <button class="ghost" id="jm-btn-cancel" style="font-size:12px;color:var(--danger)">✕ Batalkan</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row" style="align-items:center;margin-bottom:12px">
+        <div style="flex:1;min-width:200px">
+          <label for="jm-account">Akun Jakmall</label>
+          <select id="jm-account" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0b1220;color:var(--text);font-size:13px"></select>
+        </div>
+        <button class="ghost" id="jm-btn-open" style="font-size:13px;flex:0 0 auto">🪟 Buka Browser Akun</button>
+        <button class="ghost" id="jm-btn-addacc" style="font-size:13px;flex:0 0 auto">➕ Tambah Akun</button>
+        <span id="jm-acc-status" class="pill" style="flex:0 0 auto">—</span>
+      </div>
+      <label for="jm-orders">Daftar Nomor Pesanan / Kode Invoice Jakmall <span style="color:var(--muted)">(satu per baris atau pisah koma)</span></label>
+      <textarea id="jm-orders" autocomplete="off" placeholder="26062652RXAMBC&#10;28381218029&#10;..."></textarea>
+      <div class="row" style="margin-top:10px;align-items:center">
+        <div style="flex:0 0 auto">
+          <label style="margin-bottom:2px">Dari tanggal</label>
+          <input type="date" id="jm-start" style="width:auto;padding:8px 10px" />
+        </div>
+        <div style="flex:0 0 auto">
+          <label style="margin-bottom:2px">Sampai tanggal</label>
+          <input type="date" id="jm-end" style="width:auto;padding:8px 10px" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="jm-btn-scrape">Mulai Scrape Pesanan</button>
+        <button id="jm-btn-stop" style="display:none;background:var(--danger)">■ Stop</button>
+        <button class="ghost" id="jm-btn-export" style="font-size:13px;display:none">⬇️ Download Excel (format Laporan)</button>
+        <span id="jm-count" style="font-size:13px;color:var(--muted);align-self:center"></span>
+      </div>
+      <div class="hint">Pakai sesi login Jakmall di Vivaldi (port 9226). Sistem memuat daftar pesanan dalam rentang tanggal, cocokkan nomor/invoice, lalu ambil detailnya. Rentang tanggal harus mencakup tanggal pesanan (default ~6 bulan terakhir). Output sesuai format Laporan Pesanan.</div>
+    </div>
+    <div id="jm-out"></div>
+  </div>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let lastResult = null;
+let bulkResults = [];
+let bulkLog = []; // histori per-order [{order, ok, info, ts}]
+const BULK_LOG_KEY = 'scrapweb-bulk-log';
+
+// ===== Tab switcher =====
+document.querySelectorAll('.tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+    btn.classList.add('active');
+    $('#tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ===== Multi-akun =====
+let hasMultiAccount = false;
+
+// Akun terpilih (null bila single-account / dropdown tersembunyi).
+function selectedAccount() {
+  const sel = $('#account-select');
+  return (hasMultiAccount && sel.value) ? sel.value : null;
+}
+
+async function loadAccounts() {
+  try {
+    const r = await fetch('/api/accounts');
+    const j = await r.json();
+    const accounts = (j && j.accounts) || [];
+    const sel = $('#account-select');
+    if (accounts.length > 1) {
+      hasMultiAccount = true;
+      sel.innerHTML = accounts.map((a) => {
+        const platform = (a.platform || 'tokopedia').toLowerCase();
+        const prefix = platform === 'shopee' ? '🟠 Shopee' : platform === 'tiktok' ? '🎵 TikTok' : '🟢 Tokopedia';
+        return `<option value="${esc(a.id)}">${prefix} — ${esc(a.label)}</option>`;
+      }).join('');
+      const saved = localStorage.getItem('scrapweb-account');
+      if (saved && accounts.some((a) => a.id === saved)) sel.value = saved;
+      sel.style.display = '';
+      sel.onchange = () => { localStorage.setItem('scrapweb-account', sel.value); refreshStatus(); };
+    } else {
+      hasMultiAccount = false;
+      sel.style.display = 'none';
+    }
+  } catch (e) {
+    hasMultiAccount = false;
+  }
+}
+
+// ===== Panel Kelola Akun =====
+$('#btn-manage').onclick = () => {
+  const p = $('#account-panel');
+  const show = p.style.display === 'none';
+  p.style.display = show ? '' : 'none';
+  if (show) renderAccountList();
+};
+
+// Update badge "Browser aktif/mati" satu akun (dipakai bersama oleh launch/cek/refresh).
+function fillBadge(id, running) {
+  const el = document.getElementById('badge-' + id);
+  if (!el) return;
+  el.className = 'badge acc-badge ' + (running ? 'ok' : 'fail');
+  el.textContent = running ? '🟢 Browser aktif' : '🔴 Browser mati';
+}
+
+async function renderAccountList() {
+  const listEl = $('#account-list');
+  listEl.innerHTML = '<div class="acc-empty">⏳ Memuat…</div>';
+  let accounts = [];
+  let statusMap = {};
+  try {
+    const j = await (await fetch('/api/accounts')).json();
+    accounts = j.accounts || [];
+    if (!j.vivaldiFound) {
+      listEl.insertAdjacentHTML('afterbegin',
+        '<div class="msg warn">⚠️ vivaldi.exe tidak ditemukan otomatis. Set <code>VIVALDI_PATH</code> bila tombol "Buka & Login" gagal.</div>');
+    }
+    // Status CDP tiap akun (cepat)
+    const h = await (await fetch('/api/health?all=1')).json();
+    (h.accounts || []).forEach((a) => { statusMap[a.id] = a.cdp && a.cdp.ok; });
+  } catch (e) {}
+
+  if (!accounts.length) {
+    listEl.innerHTML = `<div class="acc-empty">Belum ada akun. Klik <b>➕ Tambah Akun</b> untuk membuat akun pertama
+      (memakai sesi login Vivaldi yang sudah ada di port 9222).</div>`;
+    return;
+  }
+
+  listEl.innerHTML = accounts.map((a) => {
+    const running = statusMap[a.id];
+    const cls = running ? 'ok' : 'fail';
+    const txt = running ? '🟢 Browser aktif' : '🔴 Browser mati';
+    return `<div class="acc-row" data-id="${esc(a.id)}">
+      <span class="acc-name">${esc(a.label)}</span>
+      <span class="badge acc-badge ${cls}" id="badge-${esc(a.id)}">${txt}</span>
+      <span class="acc-meta acc-login" id="login-${esc(a.id)}"></span>
+      <span class="spacer"></span>
+      <button class="ghost btn-sm acc-launch">🚀 Buka &amp; Login</button>
+      <button class="ghost btn-sm acc-check">🔄 Cek Login</button>
+      <button class="ghost btn-sm acc-remove" title="Hapus akun">🗑</button>
+    </div>`;
+  }).join('');
+
+  // Pasang handler tiap baris
+  listEl.querySelectorAll('.acc-row').forEach((row) => {
+    const id = row.dataset.id;
+    row.querySelector('.acc-launch').onclick = () => launchAccount(id, row);
+    row.querySelector('.acc-check').onclick = () => checkLogin(id, row);
+    row.querySelector('.acc-remove').onclick = () => removeAccount(id);
+  });
+}
+
+async function launchAccount(id, row) {
+  const btn = row.querySelector('.acc-launch');
+  const loginEl = row.querySelector('.acc-login');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Membuka…';
+  try {
+    const j = await (await fetch('/api/account/launch', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ account: id }),
+    })).json();
+    if (!j.ok) {
+      loginEl.innerHTML = `<span style="color:var(--danger)">❌ ${esc(j.message || j.error)}</span>`;
+    } else if (j.alreadyRunning) {
+      loginEl.innerHTML = '<span style="color:var(--accent)">Browser sudah berjalan — klik "Cek Login".</span>';
+      fillBadge(id, true);
+    } else {
+      loginEl.innerHTML = '<span style="color:var(--warn)">⏳ Jendela Vivaldi terbuka. Login di sana, lalu klik "Cek Login".</span>';
+      // Browser sedang menyala — konfirmasi status beberapa detik lagi.
+      setTimeout(refreshStatus, 3500);
+    }
+  } catch (e) {
+    loginEl.innerHTML = `<span style="color:var(--danger)">❌ ${esc(e.message)}</span>`;
+  } finally {
+    btn.disabled = false; btn.innerHTML = '🚀 Buka & Login';
+    refreshStatus();
+  }
+}
+
+async function checkLogin(id, row) {
+  const btn = row.querySelector('.acc-check');
+  const loginEl = row.querySelector('.acc-login');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Cek…';
+  loginEl.innerHTML = '<span style="color:var(--muted)">memeriksa sesi…</span>';
+  try {
+    const j = await (await fetch('/api/account/session?account=' + encodeURIComponent(id))).json();
+    fillBadge(id, !!j.running);
+    if (!j.running) {
+      loginEl.innerHTML = `<span style="color:var(--danger)">🔴 ${esc(j.message || 'Browser belum berjalan')}</span>`;
+    } else if (j.loggedIn) {
+      const names = (j.shops || []).map((s) => s.shopName).filter(Boolean).join(', ');
+      // Login OK -> sembunyikan jendela otomatis (minimize), scraping tetap jalan.
+      fetch('/api/account/window', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ account: id, state: 'minimized' }),
+      }).catch(() => {});
+      loginEl.innerHTML = `<span style="color:var(--accent)">✅ Login: <b>${esc(names || 'OK')}</b> — jendela disembunyikan, siap discrape.</span>`;
+    } else {
+      loginEl.innerHTML = `<span style="color:var(--warn)">⚠️ Belum login. Login dulu di jendela Vivaldi (klik "Buka & Login").</span>`;
+    }
+  } catch (e) {
+    loginEl.innerHTML = `<span style="color:var(--danger)">❌ ${esc(e.message)}</span>`;
+  } finally {
+    btn.disabled = false; btn.innerHTML = '🔄 Cek Login';
+    refreshStatus();
+  }
+}
+
+async function removeAccount(id) {
+  if (!confirm('Hapus akun ini dari daftar? (sesi login di folder profil tidak ikut terhapus)')) return;
+  try {
+    await fetch('/api/account/remove', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    });
+    await renderAccountList();
+    await loadAccounts();
+    refreshStatus();
+  } catch (e) { alert('Gagal hapus: ' + e.message); }
+}
+
+$('#btn-add-account').onclick = async () => {
+  const label = prompt('Nama akun (mis. "Toko Kedua"):');
+  if (!label || !label.trim()) return;
+  try {
+    const j = await (await fetch('/api/account/add', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ label: label.trim() }),
+    })).json();
+    if (!j.ok) { alert('Gagal: ' + (j.error || '')); return; }
+    await renderAccountList();
+    await loadAccounts();
+    refreshStatus();
+  } catch (e) { alert('Gagal tambah akun: ' + e.message); }
+};
+
+// ===== Status Vivaldi =====
+async function refreshStatus() {
+  const el = $('#status');
+  const accEl = $('#account-status');
+  try {
+    if (hasMultiAccount) {
+      // Cek status semua akun sekaligus
+      const r = await fetch('/api/health?all=1');
+      const j = await r.json();
+      const accounts = (j && j.accounts) || [];
+      const cur = selectedAccount();
+      const curAcc = accounts.find((a) => a.id === cur) || accounts[0];
+      if (curAcc && curAcc.cdp && curAcc.cdp.ok) {
+        el.className = 'pill on'; el.textContent = '● Terhubung';
+      } else {
+        el.className = 'pill off'; el.textContent = '● Belum terhubung';
+      }
+      // Ringkasan semua akun: nama ● / ○
+      accEl.innerHTML = accounts.map((a) =>
+        `<span style="margin-left:8px">${a.cdp && a.cdp.ok ? '🟢' : '🔴'} ${esc(a.label)}</span>`
+      ).join('');
+      // Sinkronkan badge di panel Kelola Akun (bila terbuka)
+      if ($('#account-panel').style.display !== 'none') {
+        accounts.forEach((a) => fillBadge(a.id, !!(a.cdp && a.cdp.ok)));
+      }
+    } else {
+      const r = await fetch('/api/health');
+      const j = await r.json();
+      accEl.innerHTML = '';
+      if (j.cdp && j.cdp.ok) {
+        el.className = 'pill on'; el.textContent = '● Vivaldi terhubung';
+      } else {
+        el.className = 'pill off'; el.textContent = '● Vivaldi belum terhubung';
+      }
+    }
+  } catch (e) {
+    el.className = 'pill off'; el.textContent = '● Server mati?';
+    accEl.innerHTML = '';
+  }
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function downloadFile(name, content, type) {
+  const blob = new Blob([content], { type: type || 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function fmtSecs(ms) {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return s + 'd';
+  return Math.floor(s / 60) + 'm ' + (s % 60) + 'd';
+}
+
+const FIELD_LABELS = [
+  ['order_no', 'Nomor Order'], ['status', 'Status'], ['created', 'Dibuat'],
+  ['paid', 'Dibayar'], ['pay_method', 'Metode Bayar'], ['buyer_name', 'Pembeli'],
+  ['buyer_phone', 'Telp'], ['address', 'Alamat'], ['region', 'Wilayah'],
+  ['courier', 'Kurir'], ['tracking_no', 'No. Resi'], ['warehouse', 'Gudang'],
+  ['weight_gram', 'Berat (gram)'], ['sub_total', 'Subtotal'],
+  ['shipping_fee', 'Ongkir (bayar)'], ['shipping_origin_fee', 'Ongkir (asli)'],
+  ['platform_discount', 'Diskon Platform'], ['seller_discount', 'Diskon Seller'],
+  ['grand_total', 'Total Akhir'],
+];
+
+// Export format persis seperti CSV Tokopedia Seller
+function toTokopediaCsv(results) {
+  const header = [
+    'Order ID','Order Status','Order Substatus','Cancelation/Return Type','Normal or Pre-order',
+    'SKU ID','Seller SKU','Product Name','Variation','Quantity','Sku Quantity of return',
+    'SKU Unit Original Price','SKU Subtotal Before Discount','SKU Platform Discount','SKU Seller Discount',
+    'SKU Subtotal After Discount','Shipping Fee After Discount','Original Shipping Fee',
+    'Shipping Fee Seller Discount','Shipping Fee Platform Discount','Distance Shipping Fee','Distance Fee',
+    'Order Refund Amount','Payment platform discount','Buyer Service Fee','Handling Fee',
+    'Shipping Insurance','Item Insurance','Order Amount',
+    'Created Time','Paid Time','RTS Time','Shipped Time','Delivered Time','Cancelled Time',
+    'Cancel By','Cancel Reason','Fulfillment Type','Warehouse Name','Tracking ID',
+    'Delivery Option','Shipping Provider Name','Buyer Message','Buyer Username',
+    'Recipient','Phone #','Zipcode','Country','Province','Regency and City',
+    'Districts','Villages','Detail Address','Additional address information',
+    'Payment Method','Weight(kg)','Product Category','Package ID','Purchase Channel',
+    'Seller Note','Checked Status','Checked Marked by','Tokopedia Invoice Number',
+  ];
+  const rows = [header];
+
+  const fmtDate = (tsStr) => {
+    if (!tsStr) return '\t';
+    let n = Number(tsStr);
+    if (!n) return '\t';
+    const ms = String(Math.trunc(n)).length > 10 ? n : n * 1000;
+    const d = new Date(ms);
+    const pad = (x) => String(x).padStart(2, '0');
+    return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  };
+
+  const STATUS_TEXT = {
+    100: 'Belum dibayar', 103: 'Perlu dikirim', 105: 'Perlu dikirim',
+    110: 'Menunggu pickup', 111: 'Perlu dikirim', 112: 'Dikirim sebagian',
+    114: 'Dalam pengiriman', 120: 'Selesai', 130: 'Selesai', 140: 'Dibatalkan',
+  };
+  const SUBSTATUS_TEXT = {
+    103: 'Menunggu pengambilan', 114: 'Dalam pengiriman', 120: 'Pesanan selesai',
+    130: 'Pesanan selesai', 140: 'Dibatalkan',
+  };
+
+  results.forEach((r) => {
+    if (!r.ok || !r.parsed) {
+      rows.push([r.input || r.orderNo || '', 'GAGAL', ...Array(header.length - 2).fill('')]);
+      return;
+    }
+    const p = r.parsed;
+    const raw = p._raw || {};
+    const code = p.status_code;
+    const statusText = STATUS_TEXT[code] || p.status.replace(/\s*\[kode \d+\]/, '');
+    const substatusText = SUBSTATUS_TEXT[code] || '';
+    const cancelType = (code === 140) ? 'Cancel' : '';
+    const weightKg = p.weight_gram ? (Number(p.weight_gram) / 1000).toFixed(3) : '';
+
+    // Hitung subtotal sebelum diskon per SKU (unit_price × qty)
+    (p.products || [{}]).forEach((x) => {
+      const unitPrice = Number(x._raw_unit_price || 0);
+      const qty = Number(x.qty || 0);
+      const subtotalBefore = unitPrice * qty;
+      const subtotalAfter = Number(x._raw_total_price || 0);
+      const skuDiscount = subtotalBefore - subtotalAfter;
+
+      rows.push([
+        p.order_no,                           // Order ID
+        statusText,                           // Order Status
+        substatusText,                        // Order Substatus
+        cancelType,                           // Cancelation/Return Type
+        'Normal',                             // Normal or Pre-order
+        x.sku_id || '',                       // SKU ID
+        x.sku || '',                          // Seller SKU
+        x.nama || '',                         // Product Name
+        x.varian || '',                       // Variation
+        x.qty || '',                          // Quantity
+        (code === 140) ? (x.qty || 0) : 0,   // Sku Quantity of return
+        unitPrice || '',                      // SKU Unit Original Price
+        subtotalBefore || '',                 // SKU Subtotal Before Discount
+        skuDiscount > 0 ? skuDiscount : 0,    // SKU Platform Discount
+        0,                                    // SKU Seller Discount
+        subtotalAfter || '',                  // SKU Subtotal After Discount
+        raw.shipping_fee || 0,               // Shipping Fee After Discount
+        raw.shipping_origin_fee || 0,        // Original Shipping Fee
+        raw.shipping_fee_discount_seller || 0, // Shipping Fee Seller Discount
+        raw.shipping_fee_discount_platform || 0, // Shipping Fee Platform Discount
+        0,                                   // Distance Shipping Fee
+        0,                                   // Distance Fee
+        (code === 140) ? (raw.grand_total || 0) : 0, // Order Refund Amount
+        raw.payment_discount || 0,           // Payment platform discount
+        raw.buyer_service_fee || 0,          // Buyer Service Fee
+        0,                                   // Handling Fee
+        0,                                   // Shipping Insurance
+        0,                                   // Item Insurance
+        raw.grand_total || '',               // Order Amount
+        fmtDate(raw.create_time),            // Created Time
+        fmtDate(raw.payment_time),           // Paid Time
+        fmtDate(raw.rts_time),              // RTS Time
+        '\t',                                // Shipped Time
+        '\t',                                // Delivered Time
+        (code === 140) ? fmtDate(raw.create_time) : '\t', // Cancelled Time
+        '',                                  // Cancel By
+        '',                                  // Cancel Reason
+        'Fulfillment by seller',             // Fulfillment Type
+        p.warehouse || '',                   // Warehouse Name
+        p.tracking_no || '',                 // Tracking ID
+        p.delivery_option || '',             // Delivery Option
+        p.courier || '',                     // Shipping Provider Name
+        '',                                  // Buyer Message
+        p.buyer_username || '',              // Buyer Username
+        p.buyer_name || '',                  // Recipient
+        p.buyer_phone || '',                 // Phone #
+        '\t',                                // Zipcode
+        'Indonesia',                         // Country
+        p.province || '',                    // Province
+        p.regency || '',                     // Regency and City
+        p.district || '',                    // Districts
+        p.village || '',                     // Villages
+        p.address || '',                     // Detail Address
+        p.address_detail || '',              // Additional address information
+        p.pay_method || '',                  // Payment Method
+        weightKg,                            // Weight(kg)
+        '',                                  // Product Category
+        p.package_id || '\t',               // Package ID
+        p.purchase_channel || '',            // Purchase Channel
+        '',                                  // Seller Note
+        'Unchecked',                         // Checked Status
+        '',                                  // Checked Marked by
+        '',                                  // Tokopedia Invoice Number
+      ]);
+    });
+  });
+
+  return rows.map((r) => r.map((c) => {
+    const s = String(c == null ? '' : c);
+    if (s === '\t') return '"' + '\t' + '"';
+    return '"' + s.replace(/"/g, '""') + '"';
+  }).join(',')).join('\r\n');
+}
+
+function toShopeeCsv(results) {
+  const HEADER = [
+    'No. Pesanan','Tipe Pesanan','Status Pesanan','Alasan Pembatalan',
+    'Status Pembatalan/ Pengembalian','No. Resi','Opsi Pengiriman',
+    'Antar ke counter/ pick-up','Pesanan Harus Dikirimkan Sebelum (Menghindari keterlambatan)',
+    'Waktu Pengiriman Diatur','Waktu Pesanan Dibuat','Waktu Pembayaran Dilakukan',
+    'Metode Pembayaran','SKU Induk','Nama Produk','Nomor Referensi SKU',
+    'Nama Variasi','Harga Awal','Harga Setelah Diskon','Jumlah',
+    'Returned quantity','Subtotal Pesanan','Total Diskon','Diskon Dari Penjual',
+    'Diskon Dari Shopee','Berat Produk','Jumlah Produk di Pesan','Total Berat',
+    'Voucher Ditanggung Penjual','Cashback Koin','Voucher Ditanggung Shopee',
+    'Paket Diskon','Paket Diskon (Diskon dari Shopee)','Paket Diskon (Diskon dari Penjual)',
+    'Potongan Koin Shopee','Diskon Kartu Kredit','Ongkos Kirim Dibayar oleh Pembeli',
+    'Estimasi Potongan Biaya Pengiriman','Ongkos Kirim Pengembalian Barang',
+    'Total Pembayaran','Perkiraan Ongkos Kirim','Catatan dari Pembeli','Catatan',
+    'Username (Pembeli)','Nama Penerima','No. Telepon','Alamat Pengiriman',
+    'Kota/Kabupaten','Provinsi','Waktu Pesanan Selesai',
+  ];
+  const rows = [HEADER];
+
+  const fmtTs = (ts) => {
+    if (!ts) return '';
+    const d = new Date(ts * 1000);
+    if (isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+  const fmtNum = (n) => {
+    if (n == null || n === '') return '0';
+    const v = Math.round(Number(n));
+    return isNaN(v) ? '0' : v.toLocaleString('id-ID');
+  };
+
+  for (const r of results) {
+    if (!r.ok || !r.parsed || r.parsed.platform !== 'shopee') continue;
+    const p = r.parsed;
+    const orderTypeText = p.order_type_code === 1 ? 'Pre-Order' : 'Normal';
+    const dropoff = /SPX/i.test(p.courier) || /^SPX/i.test(p.tracking_no) ? 'Antar ke Counter' : '';
+    const shipping = Number((p._raw && p._raw.shipping_fee) || 0);
+    const grand = Number((p._raw && p._raw.grand_total) || 0);
+    const totalQty = p.total_qty || p.products.reduce((s, it) => s + Number(it.qty || 0), 0);
+    const totalWg = p.total_weight_gram || 0;
+
+    for (const it of p.products) {
+      const unitPrice = Number(it._raw_unit_price || 0);
+      const qty = Number(it.qty || 1);
+      rows.push([
+        p.order_no,                                        // No. Pesanan
+        orderTypeText,                                     // Tipe Pesanan
+        p.status,                                         // Status Pesanan
+        '',                                               // Alasan Pembatalan
+        '',                                               // Status Pembatalan/Pengembalian
+        p.tracking_no,                                    // No. Resi
+        p.courier,                                        // Opsi Pengiriman
+        dropoff,                                          // Antar ke counter/pick-up
+        fmtTs(p.ship_by_date_ts),                         // Pesanan Harus Dikirimkan Sebelum
+        fmtTs(p.shipping_confirm_ts),                     // Waktu Pengiriman Diatur
+        fmtTs(p.create_ts),                               // Waktu Pesanan Dibuat
+        fmtTs(p.create_ts),                               // Waktu Pembayaran Dilakukan
+        p.pay_method || '',                               // Metode Pembayaran
+        it.sku_id,                                        // SKU Induk
+        it.nama,                                          // Nama Produk
+        it.sku,                                           // Nomor Referensi SKU
+        it.varian,                                        // Nama Variasi
+        fmtNum(unitPrice),                                // Harga Awal
+        fmtNum(unitPrice),                                // Harga Setelah Diskon
+        String(qty),                                      // Jumlah
+        '0',                                              // Returned quantity
+        fmtNum(unitPrice * qty),                          // Subtotal Pesanan
+        '0',                                              // Total Diskon
+        '0',                                              // Diskon Dari Penjual
+        '0',                                              // Diskon Dari Shopee
+        it.weight_gram > 0 ? fmtNum(it.weight_gram) + ' gr' : '', // Berat Produk
+        String(totalQty),                                 // Jumlah Produk di Pesan
+        totalWg > 0 ? fmtNum(totalWg) + ' gr' : '',      // Total Berat
+        '0',                                              // Voucher Ditanggung Penjual
+        '0',                                              // Cashback Koin
+        '0',                                              // Voucher Ditanggung Shopee
+        'N',                                              // Paket Diskon
+        '0',                                              // Paket Diskon (Diskon dari Shopee)
+        '0',                                              // Paket Diskon (Diskon dari Penjual)
+        '0',                                              // Potongan Koin Shopee
+        '0',                                              // Diskon Kartu Kredit
+        fmtNum(shipping),                                 // Ongkos Kirim Dibayar oleh Pembeli
+        '0',                                              // Estimasi Potongan Biaya Pengiriman
+        '0',                                              // Ongkos Kirim Pengembalian Barang
+        fmtNum(grand),                                    // Total Pembayaran
+        fmtNum(shipping),                                 // Perkiraan Ongkos Kirim
+        p.remark || '',                                   // Catatan dari Pembeli
+        p.seller_note || '',                              // Catatan
+        p.buyer_username,                                 // Username (Pembeli)
+        p.buyer_name,                                     // Nama Penerima
+        p.buyer_phone,                                    // No. Telepon
+        p.address,                                        // Alamat Pengiriman
+        p.city || '',                                     // Kota/Kabupaten
+        p.province || '',                                 // Provinsi
+        fmtTs(p.complete_ts),                             // Waktu Pesanan Selesai
+      ]);
+    }
+  }
+
+  return rows.map((r) => r.map((c) => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+}
+
+// ===== Render single =====
+function render(r) {
+  lastResult = r;
+  const p = r.parsed;
+  let html = '';
+
+  if (!r.matched || !p) {
+    const errMsg = r.apiError ? `API: ${r.apiError}` : 'Respons data order tidak tertangkap. Kemungkinan sesi login habis, nomor order salah, atau halaman belum sempat memuat.';
+    html += `<div class="msg ${r.apiError ? 'err' : 'warn'}">⚠️ ${esc(errMsg)}</div>`;
+  }
+
+  const isShopee = r.platform === 'shopee';
+  html += `<div class="card"><div class="toolbar">
+      ${isShopee
+        ? `<button class="ghost" id="dlCsvShopee">⬇️ Download CSV (Format Shopee)</button>`
+        : `<button class="ghost" id="dlCsvToko">⬇️ Download CSV (Format Tokopedia)</button>`}
+      <button class="ghost" id="dlJson">⬇️ Download JSON</button>
+      <a class="pill" href="${esc(r.url)}" target="_blank" style="text-decoration:none">Buka halaman ↗</a>
+    </div>`;
+
+  if (p) {
+    const fields = FIELD_LABELS.filter(([k]) => p[k] != null && p[k] !== '');
+    html += '<h2>Ringkasan Order</h2><table>';
+    fields.forEach(([k, label]) => { html += `<tr><th>${esc(label)}</th><td>${esc(p[k])}</td></tr>`; });
+    html += '</table>';
+    if (p.products && p.products.length) {
+      html += `<h2 style="margin-top:18px">Produk (${p.products.length})</h2>
+        <table class="products"><tr><th>Nama</th><th>Varian</th><th>SKU</th><th>Qty</th><th>Harga Satuan</th><th>Subtotal</th></tr>`;
+      p.products.forEach((x) => {
+        html += `<tr><td>${esc(x.nama)}</td><td>${esc(x.varian)}</td><td>${esc(x.sku)}</td><td>${esc(x.qty)}</td><td>${esc(x.harga_satuan)}</td><td>${esc(x.subtotal)}</td></tr>`;
+      });
+      html += '</table>';
+      html += '<p class="hint">Catatan: nama/telepon/alamat pembeli sebagian disensor oleh Tokopedia.</p>';
+    }
+  }
+  html += '</div>';
+
+  html += `<div class="card"><h2>JSON mentah order (tersimpan: <code>data/${esc(r.savedFile)}</code>)</h2>
+    <details${p ? '' : ' open'}><summary>Lihat data mentah</summary>
+    <pre>${esc(JSON.stringify(r.rawOrderGet, null, 2))}</pre></details></div>`;
+
+  $('#out').innerHTML = html;
+
+  if (isShopee) {
+    $('#dlCsvShopee').onclick = () => {
+      if (!p) { alert('Belum ada data terparse untuk CSV.'); return; }
+      downloadFile(`Order.${r.orderNo}.csv`, toShopeeCsv([r]), 'text/csv');
+    };
+  } else {
+    $('#dlCsvToko').onclick = () => {
+      if (!p) { alert('Belum ada data terparse untuk CSV.'); return; }
+      downloadFile(`Semua pesanan-${r.orderNo}.csv`, toTokopediaCsv([r]), 'text/csv');
+    };
+  }
+  $('#dlJson').onclick = () =>
+    downloadFile(`order-${r.orderNo || 'data'}.json`, JSON.stringify(r.rawOrderGet || r, null, 2), 'application/json');
+}
+
+// ===== Single scrape =====
+async function scrape() {
+  const order = $('#order').value.trim();
+  if (!order) { alert('Isi dulu nomor order atau URL-nya.'); return; }
+  const btn = $('#btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Mengambil…';
+  $('#out').innerHTML = '<div class="card">⏳ Membuka halaman di Vivaldi dan menangkap data… (10–30 detik)</div>';
+  try {
+    const r = await fetch('/api/scrape', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order, account: selectedAccount() }),
+    });
+    const j = await r.json();
+    if (!j.ok) {
+      $('#out').innerHTML = `<div class="msg err">❌ ${esc(j.message || j.error || 'Gagal.')}</div>`;
+    } else {
+      render(j);
+    }
+  } catch (e) {
+    $('#out').innerHTML = `<div class="msg err">❌ ${esc(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Ambil Data';
+    refreshStatus();
+  }
+}
+
+$('#btn').onclick = scrape;
+$('#order').addEventListener('keydown', (e) => { if (e.key === 'Enter') scrape(); });
+
+// ===== Bulk scrape =====
+function parseOrderList(raw) {
+  return raw.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean);
+}
+
+$('#bulk-orders').addEventListener('input', () => {
+  const list = parseOrderList($('#bulk-orders').value);
+  $('#bulk-count').textContent = list.length ? `${list.length} order` : '';
+});
+
+// Referensi EventSource yang sedang aktif (untuk tombol Stop).
+let currentBulkES = null;
+
+// Tampilkan/sembunyikan tombol Stop saat scraping berjalan.
+function setBulkRunning(running) {
+  const btn = $('#btn-bulk');
+  const stop = $('#btn-stop-bulk');
+  if (running) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Memproses…';
+    stop.style.display = '';
+  } else {
+    btn.disabled = false;
+    btn.textContent = 'Mulai Scraping Bulk';
+    stop.style.display = 'none';
+  }
+}
+
+// Tombol Stop: hentikan job di server, progres tersimpan, lalu tampilkan panel resume.
+$('#btn-stop-bulk').onclick = async () => {
+  $('#btn-stop-bulk').disabled = true;
+  try { await fetch('/api/stop-bulk', { method: 'POST' }); } catch (_) {}
+  if (currentBulkES) { try { currentBulkES.close(); } catch (_) {} currentBulkES = null; }
+  setBulkRunning(false);
+  $('#btn-stop-bulk').disabled = false;
+  $('#bulk-out').innerHTML += '<div class="msg warn">⏸ Dihentikan. Progres tersimpan — klik "▶ Lanjutkan" di atas untuk meneruskan.</div>';
+  await checkResume();
+};
+
+$('#btn-bulk').onclick = async () => {
+  const raw = $('#bulk-orders').value.trim();
+  const orders = parseOrderList(raw);
+  if (!orders.length) { alert('Isi daftar nomor order terlebih dahulu.'); return; }
+
+  $('#bulk-resume-panel').style.display = 'none';
+  const btn = $('#btn-bulk');
+  setBulkRunning(true);
+  bulkResults = [];
+  bulkLog = [];
+  try { localStorage.removeItem(BULK_LOG_KEY); } catch (_) {}
+
+  const outEl = $('#bulk-out');
+  const startTime = Date.now();
+  let delayUntil = 0;
+  let delayTimer = null;
+
+  const renderProgress = (items, extraInfo) => {
+    const done = items.filter((i) => i.done).length;
+    const pct = items.length ? Math.round((done / items.length) * 100) : 0;
+    // ETA: rata waktu per order × sisa
+    const elapsed = Date.now() - startTime;
+    const avgMs = done > 0 ? elapsed / done : 0;
+    const remaining = items.length - done;
+    const etaStr = (done > 0 && remaining > 0) ? ' · ETA ~' + fmtSecs(avgMs * remaining) : '';
+
+    let html = `<div class="card">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:13px">
+        <span>Progress: <b>${done}/${items.length}</b>${etaStr}</span>
+        <span>${pct}%</span>
+      </div>
+      <div class="pbar-wrap"><div class="pbar" style="width:${pct}%"></div></div>`;
+
+    if (extraInfo) html += `<div style="font-size:12px;color:var(--warn);margin-bottom:8px">⏸ ${esc(extraInfo)}</div>`;
+
+    html += '<ul class="progress-list">';
+    // Tampilkan hanya 5 order terakhir yang aktif/selesai agar tidak terlalu panjang
+    const visible = items.length <= 20 ? items : [
+      ...items.filter(i => i.done || i.running).slice(-10),
+      ...items.filter(i => !i.done && !i.running).slice(0, 3),
+    ];
+    visible.forEach((it) => {
+      let badge = '';
+      if (!it.started) badge = '<span class="badge wait">Menunggu</span>';
+      else if (it.running) badge = '<span class="badge running"><span class="spinner" style="border-color:var(--warn);border-top-color:transparent"></span>Proses…</span>';
+      else if (it.ok) badge = '<span class="badge ok">✓ Selesai</span>';
+      else badge = '<span class="badge fail">✗ Gagal</span>';
+      const info = it.result && it.result.parsed
+        ? ` — ${it.result.parsed.status || ''} · ${it.result.parsed.tracking_no || ''}`
+        : (it.error ? ` — ${it.error}` : (it.result && it.result.apiError ? ` — ${it.result.apiError}` : ''));
+      html += `<li>${badge}<span style="font-size:12px;color:var(--muted);margin-right:4px">${esc(it.order)}</span><span style="color:var(--muted);font-size:12px">${esc(info)}</span></li>`;
+    });
+    if (items.length > 20) html += `<li style="color:var(--muted);font-size:11px">… ${items.length} order total, menampilkan yang aktif</li>`;
+    html += '</ul></div>';
+    outEl.innerHTML = html;
+  };
+
+  const state = orders.map((o) => ({ order: o, started: false, running: false, done: false, ok: false }));
+  renderProgress(state);
+
+  const params = new URLSearchParams({ orders: orders.join(',') });
+  const acc = selectedAccount();
+  if (acc) params.set('account', acc);
+  const evtSource = new EventSource('/api/scrape-bulk?' + params.toString());
+  currentBulkES = evtSource;
+
+  evtSource.addEventListener('progress', (e) => {
+    const d = JSON.parse(e.data);
+    const s = state[d.index];
+    s.started = true;
+    if (d.status === 'scraping') { s.running = true; s.done = false; }
+    else if (d.status === 'done') {
+      s.running = false; s.done = true; s.ok = true; s.result = d.result;
+      bulkResults.push(d.result);
+    } else if (d.status === 'error') {
+      s.running = false; s.done = true; s.ok = false; s.error = d.message;
+      bulkResults.push({ ok: false, input: d.order, error: d.message });
+    }
+    renderProgress(state);
+  });
+
+  evtSource.addEventListener('delay', (e) => {
+    const d = JSON.parse(e.data);
+    delayUntil = Date.now() + d.ms;
+    if (delayTimer) clearInterval(delayTimer);
+    const tick = () => {
+      const left = delayUntil - Date.now();
+      if (left <= 0) { clearInterval(delayTimer); renderProgress(state); return; }
+      renderProgress(state, `Jeda ${d.reason} — lanjut dalam ${fmtSecs(left)}`);
+    };
+    tick();
+    delayTimer = setInterval(tick, 500);
+  });
+
+  evtSource.addEventListener('done', (e) => {
+    if (delayTimer) clearInterval(delayTimer);
+    evtSource.close();
+    currentBulkES = null;
+    setBulkRunning(false);
+    const d = JSON.parse(e.data);
+    renderDone(state, d.total);
+    // Kalau masih ada yang gagal/belum selesai, tampilkan panel resume.
+    checkResume();
+    refreshStatus();
+  });
+
+  evtSource.onerror = () => {
+    if (delayTimer) clearInterval(delayTimer);
+    evtSource.close();
+    currentBulkES = null;
+    setBulkRunning(false);
+    outEl.innerHTML += '<div class="msg err">❌ Koneksi terputus. Progres tersimpan — klik "▶ Lanjutkan" di atas untuk meneruskan.</div>';
+    checkResume();
+  };
+};
+
+// Reconnect ke SSE job yang masih aktif di server
+async function reconnectBulk(state, orders) {
+  const outEl = $('#bulk-out');
+  // Cek dulu apakah job masih aktif
+  const status = await fetch('/api/bulk-status').then(r => r.json()).catch(() => null);
+  if (!status || !status.running) {
+    if (status && status.finished) {
+      // Job sudah selesai, ambil hasil dari state server
+      bulkResults = (status.results || []).filter(r => r.ok);
+      renderDone(state, status.total);
+      return;
+    }
+    outEl.innerHTML += '<div class="msg warn">⚠️ Tidak ada job aktif di server. Gunakan "Lanjutkan (skip yg sudah)".</div>';
+    return;
+  }
+  // Restore state dari hasil server yang sudah ada
+  (status.results || []).forEach(sr => {
+    const idx = orders.indexOf(sr.input);
+    if (idx >= 0) {
+      state[idx].started = true; state[idx].done = true;
+      state[idx].running = false; state[idx].ok = sr.ok || false;
+      state[idx].result = sr; state[idx].error = sr.error || null;
+      if (sr.ok) bulkResults.push(sr);
+    }
+  });
+  outEl.innerHTML = '';
+  // Sambung ke SSE reconnect
+  const evtRC = new EventSource('/api/scrape-bulk-reconnect');
+  let delayTimer2 = null;
+  const startTime2 = Date.now();
+  evtRC.addEventListener('reconnect', (e) => {
+    const d = JSON.parse(e.data);
+    outEl.innerHTML = `<div class="msg" style="color:var(--success)">✅ Tersambung kembali — ${d.done}/${d.total} sudah selesai</div>`;
+  });
+  evtRC.addEventListener('progress', (e) => {
+    const d = JSON.parse(e.data);
+    const s = state[d.index];
+    if (!s) return;
+    s.started = true;
+    if (d.status === 'scraping') { s.running = true; s.done = false; }
+    else if (d.status === 'done') {
+      s.running = false; s.done = true; s.ok = true; s.result = d.result;
+      if (!bulkResults.find(r => r.orderNo === (d.result && d.result.orderNo))) bulkResults.push(d.result);
+    } else { s.running = false; s.done = true; s.ok = false; s.error = d.message; }
+    // Re-render progress (reuse renderProgress yang ada di closure scrape-bulk)
+    const done2 = state.filter(i => i.done).length;
+    const pct = state.length ? Math.round((done2 / state.length) * 100) : 0;
+    const elapsed2 = Date.now() - startTime2;
+    const avg2 = done2 > 0 ? elapsed2 / done2 : 0;
+    const rem2 = state.length - done2;
+    const eta2 = done2 > 0 && rem2 > 0 ? ' · ETA ~' + fmtSecs(avg2 * rem2) : '';
+    let html = `<div class="card"><div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:13px"><span>Progress: <b>${done2}/${state.length}</b>${eta2}</span><span>${pct}%</span></div><div class="pbar-wrap"><div class="pbar" style="width:${pct}%"></div></div><ul class="progress-list">`;
+    const vis = state.length <= 20 ? state : [...state.filter(i => i.done || i.running).slice(-10), ...state.filter(i => !i.done && !i.running).slice(0, 3)];
+    vis.forEach(it => {
+      const badge = !it.started ? '<span class="badge wait">Menunggu</span>' : it.running ? '<span class="badge running"><span class="spinner" style="border-color:var(--warn);border-top-color:transparent"></span>Proses…</span>' : it.ok ? '<span class="badge ok">✓ Selesai</span>' : '<span class="badge fail">✗ Gagal</span>';
+      const info = it.result && it.result.parsed ? ` — ${it.result.parsed.status || ''} · ${it.result.parsed.tracking_no || ''}` : (it.error ? ` — ${it.error}` : '');
+      html += `<li>${badge}<span style="font-size:12px;color:var(--muted);margin-right:4px">${esc(it.order)}</span><span style="color:var(--muted);font-size:12px">${esc(info)}</span></li>`;
+    });
+    if (state.length > 20) html += `<li style="color:var(--muted);font-size:11px">… ${state.length} order total, menampilkan yang aktif</li>`;
+    html += '</ul></div>';
+    outEl.innerHTML = html;
+  });
+  evtRC.addEventListener('delay', (e) => {
+    const d = JSON.parse(e.data);
+    if (delayTimer2) clearInterval(delayTimer2);
+    delayTimer2 = setInterval(() => {
+      const left = (Date.now() - startTime2) > 0 ? d.ms - (Date.now() - startTime2) : d.ms;
+      if (left <= 0) clearInterval(delayTimer2);
+    }, 500);
+  });
+  evtRC.addEventListener('done', (e) => {
+    if (delayTimer2) clearInterval(delayTimer2);
+    evtRC.close();
+    const d = JSON.parse(e.data);
+    bulkResults = (d.results || []).filter(r => r.ok);
+    state.forEach((s, i) => {
+      const sr = d.results[i];
+      if (sr) { s.done = true; s.ok = sr.ok; s.result = sr; }
+    });
+    renderDone(state, d.total);
+    refreshStatus();
+  });
+  evtRC.onerror = () => {
+    if (delayTimer2) clearInterval(delayTimer2);
+    evtRC.close();
+    outEl.innerHTML += '<div class="msg err">❌ Koneksi SSE putus lagi. Gunakan "Lanjutkan (skip yg sudah)".</div>';
+  };
+}
+
+// Resume: cek file mana yang sudah tersimpan, skip, lanjutkan sisanya
+async function resumeFromScraped(allOrders) {
+  const outEl = $('#bulk-out');
+  outEl.innerHTML = '<div class="card">⏳ Mengecek order yang sudah tersimpan…</div>';
+  try {
+    const params = new URLSearchParams({ orders: allOrders.join('\n') });
+    const r = await fetch('/api/check-scraped?' + params).then(x => x.json());
+    const { scraped, pending } = r;
+    if (!pending.length) {
+      outEl.innerHTML = `<div class="msg" style="color:var(--success)">✅ Semua ${scraped.length} order sudah tersimpan. Klik "Mulai Scraping Bulk" untuk download CSV.</div>`;
+      bulkResults = [];
+      return;
+    }
+    outEl.innerHTML = `<div class="msg" style="color:var(--success)">ℹ️ ${scraped.length} sudah tersimpan, ${pending.length} belum. Melanjutkan ${pending.length} order…</div>`;
+    // Set textarea ke sisa order, lalu trigger bulk
+    $('#bulk-orders').value = pending.join('\n');
+    $('#bulk-count').textContent = `${pending.length} order`;
+    await new Promise(r => setTimeout(r, 1000));
+    $('#btn-bulk').click();
+  } catch (e) {
+    outEl.innerHTML = `<div class="msg err">❌ Gagal cek: ${esc(e.message)}</div>`;
+  }
+};
+
+function renderDone(state, total) {
+  const ok = state.filter((s) => s.ok);
+  const fail = state.filter((s) => !s.ok && s.done);
+  const outEl = $('#bulk-out');
+
+  const elapsed = Math.round((Date.now() - (state[0]._startTs || Date.now())) / 1000);
+  let html = `<div class="card">
+    <div class="toolbar">
+      <button class="ghost" id="dlTokopediaCsv">⬇️ CSV Tokopedia</button>
+      <button class="ghost" id="dlShopeeCsv">⬇️ CSV Shopee</button>
+      <button class="ghost" id="dlBulkJson">⬇️ Download JSON</button>
+      <span class="pill">${ok.length} berhasil</span>
+      ${fail.length ? `<span class="pill" style="border-color:var(--danger);color:var(--danger)">${fail.length} gagal</span>` : ''}
+    </div>
+    <h2>Ringkasan ${total} Order</h2>
+    <table class="bulk-table">
+      <tr>
+        <th>No. Order</th><th>Status</th><th>Pembeli</th><th>Wilayah</th>
+        <th>Kurir</th><th>No. Resi</th><th>Total</th><th>Produk</th>
+      </tr>`;
+
+  state.forEach((s) => {
+    if (!s.ok || !s.result || !s.result.parsed) {
+      const reason = s.error
+        ? `Error: ${s.error}`
+        : (s.result && s.result.apiError)
+          ? `API: ${s.result.apiError}`
+          : (s.result && !s.result.matched)
+            ? 'Data order tidak ditemukan — nomor salah, order terlalu lama, atau halaman gagal muat'
+            : 'gagal';
+      html += `<tr class="row-err"><td colspan="8">❌ ${esc(s.order)} — <span style="font-size:12px">${esc(reason)}</span></td></tr>`;
+      return;
+    }
+    const p = s.result.parsed;
+    html += `<tr class="row-ok">
+      <td>${esc(p.order_no)}</td>
+      <td>${esc(p.status)}</td>
+      <td>${esc(p.buyer_name)}</td>
+      <td>${esc(p.region)}</td>
+      <td>${esc(p.courier)}</td>
+      <td>${esc(p.tracking_no)}</td>
+      <td>${esc(p.grand_total)}</td>
+      <td>${p.products ? p.products.length + ' item' : '-'}</td>
+    </tr>`;
+  });
+
+  html += '</table></div>';
+  outEl.innerHTML = html;
+
+  $('#dlTokopediaCsv').onclick = () => {
+    const csv = toTokopediaCsv(bulkResults);
+    const now = new Date().toISOString().slice(0, 10);
+    downloadFile(`Semua pesanan-${now}.csv`, csv, 'text/csv');
+  };
+  $('#dlShopeeCsv').onclick = () => {
+    const csv = toShopeeCsv(bulkResults);
+    const now = new Date().toISOString().slice(0, 10);
+    downloadFile(`Order.all.${now}.csv`, csv, 'text/csv');
+  };
+  $('#dlBulkJson').onclick = () => {
+    const now = new Date().toISOString().slice(0, 10);
+    downloadFile(`orders-bulk-${now}.json`, JSON.stringify(bulkResults, null, 2), 'application/json');
+  };
+}
+
+// ===== Panel resume =====
+// Tampil HANYA kalau ada job sebelumnya yang terhenti dengan sisa belum selesai.
+// Form input tetap tampil — user boleh lanjutkan job lama ATAU mulai job baru.
+async function checkResume() {
+  const panel = $('#bulk-resume-panel');
+  try {
+    const st = await fetch('/api/bulk-status').then((r) => r.json());
+    if (!st.hasJob || st.finished || !st.pending || !st.pending.length) {
+      panel.style.display = 'none';
+      return;
+    }
+    $('#bulk-resume-info').innerHTML =
+      `⏸ Job sebelumnya belum selesai: <b>${st.doneCount}/${st.total}</b> order — <b>${st.pending.length}</b> belum di-scrape. Akun: <b>${esc(st.account || '-')}</b>`;
+    panel.style.display = '';
+    $('#btn-continue').onclick = () => { panel.style.display = 'none'; startBulkContinue(st); };
+    $('#btn-cancel-job').onclick = async () => {
+      if (!confirm(`Batalkan job ini? Sisa ${st.pending.length} order tidak akan dilanjutkan.`)) return;
+      const r = await fetch('/api/cancel-job', { method: 'POST' }).then(x => x.json()).catch(() => null);
+      panel.style.display = 'none';
+      if (r && r.ok) $('#bulk-out').innerHTML = `<div class="msg" style="color:var(--success)">✅ Job dibatalkan.</div>`;
+    };
+  } catch (_) { panel.style.display = 'none'; }
+}
+
+// Render histori log ke dalam elemen
+function renderBulkLog(containerEl) {
+  if (!bulkLog.length) return;
+  const ok = bulkLog.filter(l => l.ok).length;
+  const fail = bulkLog.filter(l => !l.ok).length;
+  let html = `<div class="card" style="margin-top:8px">
+    <div style="font-size:13px;font-weight:600;margin-bottom:8px">
+      Histori sesi ini: <span style="color:var(--success)">✓ ${ok} berhasil</span>${fail ? ` · <span style="color:var(--err)">✗ ${fail} gagal</span>` : ''}
+    </div>
+    <ul class="progress-list" style="max-height:300px;overflow-y:auto">`;
+  // Tampilkan terbaru di atas
+  const recent = [...bulkLog].reverse();
+  for (const item of recent) {
+    const badge = item.ok
+      ? '<span class="badge ok">✓ Selesai</span>'
+      : '<span class="badge fail">✗ Gagal</span>';
+    const info = item.info ? `<span style="color:var(--muted);font-size:12px"> — ${esc(item.info)}</span>` : '';
+    html += `<li>${badge}<span style="font-size:12px;color:var(--muted);margin-right:4px">${esc(item.order)}</span>${info}</li>`;
+  }
+  html += '</ul></div>';
+  containerEl.innerHTML = html;
+}
+
+// Jalankan SSE /api/bulk-continue dan tampilkan progress
+function startBulkContinue(statusSnapshot) {
+  const outEl = $('#bulk-out');
+  const total = statusSnapshot.total;
+  const doneCount = statusSnapshot.doneCount;
+  const pending = statusSnapshot.pending;
+  setBulkRunning(true);
+
+  // Load histori sesi sebelumnya dari localStorage
+  try { bulkLog = JSON.parse(localStorage.getItem(BULK_LOG_KEY) || '[]'); } catch (_) { bulkLog = []; }
+
+  const startTime = Date.now();
+  let totalDone = doneCount;
+  let delayTimer = null;
+
+  const renderContinueProgress = (runningOrder, extraInfo) => {
+    const pct = total ? Math.round((totalDone / total) * 100) : 0;
+    const elapsed = Date.now() - startTime;
+    const newDone = totalDone - doneCount;
+    const avgMs = newDone > 0 ? elapsed / newDone : 0;
+    const rem = total - totalDone;
+    const etaStr = newDone > 0 && rem > 0 ? ' · ETA ~' + fmtSecs(avgMs * rem) : '';
+    const okCount = bulkLog.filter(l => l.ok).length;
+    const failCount = bulkLog.filter(l => !l.ok).length;
+
+    let html = `<div class="card">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:13px">
+        <span>Progress: <b>${totalDone}/${total}</b>${etaStr}</span><span>${pct}%</span>
+      </div>
+      <div class="pbar-wrap"><div class="pbar" style="width:${pct}%"></div></div>`;
+    if (extraInfo) html += `<div style="font-size:12px;color:var(--warn);margin:6px 0">⏸ ${esc(extraInfo)}</div>`;
+
+    // List per-order: running dulu, lalu log terbaru
+    html += `<ul class="progress-list" style="margin-top:8px;max-height:320px;overflow-y:auto">`;
+    if (runningOrder) {
+      html += `<li><span class="badge running"><span class="spinner" style="border-color:var(--warn);border-top-color:transparent"></span>Proses…</span><span style="font-size:12px;color:var(--muted)">${esc(runningOrder)}</span></li>`;
+    }
+    // Tampilkan log terbaru (max 50, terbaru di atas)
+    const recent = [...bulkLog].reverse().slice(0, 50);
+    for (const item of recent) {
+      const badge = item.ok ? '<span class="badge ok">✓ Selesai</span>' : '<span class="badge fail">✗ Gagal</span>';
+      const info = item.info ? ` <span style="color:var(--muted);font-size:12px">— ${esc(item.info)}</span>` : '';
+      html += `<li>${badge}<span style="font-size:12px;color:var(--muted);margin-right:4px">${esc(item.order)}</span>${info}</li>`;
+    }
+    html += `</ul>`;
+    if (bulkLog.length > 0) {
+      html += `<div style="font-size:12px;color:var(--muted);margin-top:6px">
+        Sesi ini: <span style="color:var(--success)">✓ ${okCount} berhasil</span>${failCount ? ` · <span style="color:var(--err)">✗ ${failCount} gagal</span>` : ''} · dari order ke-${doneCount+1}
+      </div>`;
+    }
+    html += `</div>`;
+    outEl.innerHTML = html;
+  };
+
+  renderContinueProgress(null);
+
+  const evtSource = new EventSource('/api/bulk-continue');
+  currentBulkES = evtSource;
+
+  evtSource.addEventListener('start', (e) => {
+    const d = JSON.parse(e.data);
+    totalDone = d.doneOffset || doneCount;
+    renderContinueProgress(null);
+  });
+
+  evtSource.addEventListener('progress', (e) => {
+    const d = JSON.parse(e.data);
+    if (d.status === 'scraping') {
+      renderContinueProgress(d.order);
+    } else if (d.status === 'done') {
+      totalDone++;
+      if (d.result && d.result.ok) bulkResults.push(d.result);
+      const info = d.result && d.result.parsed
+        ? (d.result.parsed.status || '') + (d.result.parsed.tracking_no ? ' · ' + d.result.parsed.tracking_no : '')
+        : '';
+      bulkLog.push({ order: d.order, ok: true, info });
+      try { localStorage.setItem(BULK_LOG_KEY, JSON.stringify(bulkLog)); } catch (_) {}
+      renderContinueProgress(null);
+    } else if (d.status === 'error') {
+      totalDone++;
+      bulkLog.push({ order: d.order, ok: false, info: d.message || 'Error' });
+      try { localStorage.setItem(BULK_LOG_KEY, JSON.stringify(bulkLog)); } catch (_) {}
+      renderContinueProgress(null);
+    }
+  });
+
+  evtSource.addEventListener('delay', (e) => {
+    const d = JSON.parse(e.data);
+    const until = Date.now() + d.ms;
+    if (delayTimer) clearInterval(delayTimer);
+    const tick = () => {
+      const left = until - Date.now();
+      if (left <= 0) { clearInterval(delayTimer); renderContinueProgress(null); return; }
+      renderContinueProgress(null, `Jeda ${d.reason} — lanjut dalam ${fmtSecs(left)}`);
+    };
+    tick();
+    delayTimer = setInterval(tick, 500);
+  });
+
+  evtSource.addEventListener('done', (e) => {
+    if (delayTimer) clearInterval(delayTimer);
+    evtSource.close();
+    currentBulkES = null;
+    setBulkRunning(false);
+    const d = JSON.parse(e.data);
+    if (d.pending && d.pending.length) {
+      outEl.innerHTML += `<div class="msg warn">⚠️ Selesai, tapi ${d.pending.length} order masih gagal/terlewat.</div>`;
+    }
+    renderDone(bulkResults.map((r) => ({ ok: r.ok, done: true, result: r, order: r.orderNo || r.input })), d.doneCount);
+    // Kalau masih ada sisa (gagal), panel resume muncul lagi untuk retry.
+    checkResume();
+    refreshStatus();
+  });
+
+  evtSource.onerror = () => {
+    if (delayTimer) clearInterval(delayTimer);
+    evtSource.close();
+    currentBulkES = null;
+    setBulkRunning(false);
+    renderContinueProgress(null, null);
+    outEl.innerHTML += '<div class="msg err">❌ Koneksi terputus. Progres tersimpan — klik "▶ Lanjutkan" di atas untuk meneruskan.</div>';
+    checkResume();
+  };
+}
+
+// Tampilkan form input bulk dalam keadaan bersih, siap menerima order apa pun (lama/baru).
+function initBulk() {
+  $('#bulk-orders').value = '';
+  $('#bulk-count').textContent = '';
+  $('#bulk-out').innerHTML = '';
+  bulkResults = [];
+  bulkLog = [];
+  try { localStorage.removeItem(BULK_LOG_KEY); } catch (_) {}
+  setBulkRunning(false);
+  $('#bulk-input-card').style.display = ''; // form selalu tampil
+  // Tampilkan panel resume kalau ada job sebelumnya yang terhenti dengan sisa belum selesai.
+  checkResume();
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// Tab JakNot — scrape produk Jakarta Notebook by SKU
+// ════════════════════════════════════════════════════════════════════════════
+let jnES = null;       // EventSource aktif
+let jnRows = {};       // sku -> row hasil scrape
+let jnState = [];      // [{sku, started, running, done, ok, row, error}]
+
+function jnParseSkus(raw) {
+  return [...new Set(raw.split(/[\n,;\s]+/).map((s) => s.trim()).filter(Boolean))];
+}
+function jnSetRunning(running) {
+  $('#jn-btn-scrape').disabled = running;
+  $('#jn-btn-scrape').innerHTML = running ? '<span class="spinner"></span>Memproses…' : 'Mulai Scrape SKU';
+  $('#jn-btn-stop').style.display = running ? '' : 'none';
+}
+function jnRenderExportBtn() {
+  const okCount = Object.values(jnRows).filter((r) => r && r.ok).length;
+  $('#jn-btn-export').style.display = okCount > 0 ? '' : 'none';
+  $('#jn-btn-export').textContent = `⬇️ Download Excel (${okCount} produk)`;
+}
+
+function jnRender() {
+  const total = jnState.length;
+  const done = jnState.filter((s) => s.done).length;
+  const ok = jnState.filter((s) => s.ok).length;
+  const fail = done - ok;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  let html = `<div class="card">
+    <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:13px">
+      <span>Progress: <b>${done}/${total}</b> · <span style="color:var(--accent)">✓ ${ok}</span>${fail ? ` · <span style="color:var(--danger)">✗ ${fail}</span>` : ''}</span>
+      <span>${pct}%</span>
+    </div>
+    <div class="pbar-wrap"><div class="pbar" style="width:${pct}%"></div></div>
+    <table class="bulk-table" style="margin-top:12px">
+      <tr><th>SKU</th><th>Nama Produk</th><th>Varian</th><th>Harga</th><th>Berat</th><th>Status</th></tr>`;
+  for (const s of jnState) {
+    if (s.running) {
+      html += `<tr><td>${esc(s.sku)}</td><td colspan="5"><span class="badge running"><span class="spinner" style="border-color:var(--warn);border-top-color:transparent"></span>Proses…</span></td></tr>`;
+    } else if (s.done && s.ok && s.row) {
+      const r = s.row;
+      const varian = [r.varian1Name && `${r.varian1Name}: ${r.varian1Val}`, r.varian2Name && `${r.varian2Name}: ${r.varian2Val}`].filter(Boolean).join(', ');
+      html += `<tr class="row-ok"><td>${esc(r.sku)}</td><td>${esc(r.nama)}</td><td>${esc(varian)}</td><td>Rp${esc(String(r.harga))}</td><td>${esc(String(r.berat_gr))} gr</td><td>${esc(r.status)}</td></tr>`;
+    } else if (s.done && !s.ok) {
+      html += `<tr class="row-err"><td>${esc(s.sku)}</td><td colspan="5">❌ <span style="font-size:12px">${esc(s.error || 'gagal')}</span></td></tr>`;
+    } else {
+      html += `<tr><td>${esc(s.sku)}</td><td colspan="5" style="color:var(--muted);font-size:12px">menunggu…</td></tr>`;
+    }
+  }
+  html += '</table></div>';
+  $('#jn-out').innerHTML = html;
+}
+
+function jnRunSSE(url, skus) {
+  // Bila skus diberikan (scrape baru), bangun state baru; bila resume, pakai state dari status.
+  jnSetRunning(true);
+  const es = new EventSource(url);
+  jnES = es;
+  es.addEventListener('progress', (e) => {
+    const d = JSON.parse(e.data);
+    let s = jnState.find((x) => x.sku === d.sku);
+    if (!s) { s = { sku: d.sku, started: true }; jnState[d.index != null ? d.index : jnState.length] = s; }
+    s.started = true;
+    if (d.status === 'scraping') { s.running = true; s.done = false; }
+    else if (d.status === 'done') { s.running = false; s.done = true; s.ok = true; s.row = d.row; jnRows[d.sku] = d.row; }
+    else if (d.status === 'error') { s.running = false; s.done = true; s.ok = false; s.error = d.message; jnRows[d.sku] = { sku: d.sku, ok: false, error: d.message }; }
+    jnRender();
+  });
+  es.addEventListener('done', (e) => {
+    es.close(); jnES = null; jnSetRunning(false);
+    jnRender(); jnRenderExportBtn();
+    const d = JSON.parse(e.data);
+    if (d.pending && d.pending.length) $('#jn-out').innerHTML += `<div class="msg warn">⏸ ${d.pending.length} SKU belum diproses.</div>`;
+    checkJaknotResume();
+  });
+  es.onerror = () => {
+    es.close(); jnES = null; jnSetRunning(false);
+    $('#jn-out').innerHTML += '<div class="msg err">❌ Koneksi terputus. Progres tersimpan — klik "▶ Lanjutkan" untuk meneruskan.</div>';
+    jnRenderExportBtn(); checkJaknotResume();
+  };
+}
+
+$('#jn-skus').addEventListener('input', () => {
+  const n = jnParseSkus($('#jn-skus').value).length;
+  $('#jn-count').textContent = n ? `${n} SKU` : '';
+});
+
+$('#jn-btn-scrape').onclick = () => {
+  const skus = jnParseSkus($('#jn-skus').value);
+  if (!skus.length) { alert('Isi daftar SKU terlebih dahulu.'); return; }
+  $('#jn-resume-panel').style.display = 'none';
+  jnRows = {};
+  jnState = skus.map((sku) => ({ sku, started: false, running: false, done: false, ok: false }));
+  jnRender();
+  jnRunSSE('/api/jaknot-scrape?skus=' + encodeURIComponent(skus.join(',')));
+};
+
+$('#jn-btn-stop').onclick = async () => {
+  $('#jn-btn-stop').disabled = true;
+  try { await fetch('/api/jaknot-stop', { method: 'POST' }); } catch (_) {}
+  if (jnES) { try { jnES.close(); } catch (_) {} jnES = null; }
+  jnSetRunning(false); $('#jn-btn-stop').disabled = false;
+  jnRenderExportBtn();
+  $('#jn-out').innerHTML += '<div class="msg warn">⏸ Dihentikan. Progres tersimpan — klik "▶ Lanjutkan" untuk meneruskan.</div>';
+  checkJaknotResume();
+};
+
+$('#jn-btn-export').onclick = () => { window.location = '/api/jaknot-export'; };
+
+// Panel resume JakNot
+async function checkJaknotResume() {
+  const panel = $('#jn-resume-panel');
+  try {
+    const st = await fetch('/api/jaknot-status').then((r) => r.json());
+    if (!st.hasJob || st.finished || !st.pending || !st.pending.length) { panel.style.display = 'none'; jnRenderExportBtn(); return; }
+    $('#jn-resume-info').innerHTML = `⏸ Scrape SKU sebelumnya belum selesai: <b>${st.doneCount}/${st.total}</b> (✓ ${st.okCount || 0}) — <b>${st.pending.length}</b> belum diproses.`;
+    panel.style.display = '';
+    $('#jn-btn-continue').onclick = () => {
+      panel.style.display = 'none';
+      // Pulihkan state dari server agar tabel tetap utuh
+      if (st.rows) { st.rows.forEach((r) => { if (r && r.sku) jnRows[r.sku] = r; }); }
+      jnState = st.total ? buildJnStateFromStatus(st) : jnState;
+      jnRender();
+      jnRunSSE('/api/jaknot-continue');
+    };
+    $('#jn-btn-cancel').onclick = async () => {
+      if (!confirm(`Batalkan scrape SKU ini? Sisa ${st.pending.length} SKU tidak dilanjutkan.`)) return;
+      await fetch('/api/jaknot-cancel', { method: 'POST' }).catch(() => {});
+      panel.style.display = 'none';
+    };
+  } catch (_) { panel.style.display = 'none'; }
+}
+
+// Rekonstruksi jnState dari status server (untuk resume): tahu mana yang sudah ok/gagal/pending.
+function buildJnStateFromStatus(st) {
+  const doneSet = new Set();
+  (st.rows || []).forEach((r) => { if (r && r.sku) doneSet.add(r.sku); });
+  const pendingSet = new Set(st.pending || []);
+  // Urutan: semua sku = rows yang ada + pending (server tidak kirim urutan skus penuh, gabungkan)
+  const all = [...(st.rows || []).map((r) => r.sku), ...(st.pending || [])];
+  const seen = new Set();
+  const ordered = all.filter((s) => s && !seen.has(s) && seen.add(s));
+  return ordered.map((sku) => {
+    const row = jnRows[sku];
+    if (pendingSet.has(sku)) return { sku, started: false, running: false, done: false, ok: false };
+    return { sku, started: true, running: false, done: true, ok: !!(row && row.ok), row: row && row.ok ? row : undefined, error: row && !row.ok ? row.error : undefined };
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// Tab Jakmall — scrape pesanan mitra by nomor/invoice
+// ════════════════════════════════════════════════════════════════════════════
+let jmES = null, jmRows = {}, jmState = [];
+function jmParse(raw) { return [...new Set(raw.split(/[\n,;\s]+/).map((s) => s.trim()).filter(Boolean))]; }
+function jmSetRunning(running) {
+  $('#jm-btn-scrape').disabled = running;
+  $('#jm-btn-scrape').innerHTML = running ? '<span class="spinner"></span>Memproses…' : 'Mulai Scrape Pesanan';
+  $('#jm-btn-stop').style.display = running ? '' : 'none';
+}
+function jmExportBtn() {
+  const ok = Object.values(jmRows).filter((r) => r && r.ok).length;
+  $('#jm-btn-export').style.display = ok > 0 ? '' : 'none';
+  $('#jm-btn-export').textContent = `⬇️ Download Excel (${ok} pesanan)`;
+}
+function jmRender(listingMsg) {
+  const total = jmState.length;
+  const done = jmState.filter((s) => s.done).length;
+  const ok = jmState.filter((s) => s.ok).length;
+  const fail = done - ok;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  let html = `<div class="card">`;
+  if (listingMsg) html += `<div style="font-size:12px;color:var(--warn);margin-bottom:6px">${esc(listingMsg)}</div>`;
+  html += `<div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:13px">
+      <span>Progress: <b>${done}/${total}</b> · <span style="color:var(--accent)">✓ ${ok}</span>${fail ? ` · <span style="color:var(--danger)">✗ ${fail}</span>` : ''}</span><span>${pct}%</span>
+    </div><div class="pbar-wrap"><div class="pbar" style="width:${pct}%"></div></div>
+    <table class="bulk-table" style="margin-top:12px">
+      <tr><th>Pesanan</th><th>Toko</th><th>Channel</th><th>Status</th><th>Qty</th><th>Total</th></tr>`;
+  for (const s of jmState) {
+    if (s.running) html += `<tr><td>${esc(s.order)}</td><td colspan="5"><span class="badge running"><span class="spinner" style="border-color:var(--warn);border-top-color:transparent"></span>Proses…</span></td></tr>`;
+    else if (s.done && s.ok && s.row) { const r = s.row; html += `<tr class="row-ok"><td>${esc(r.kodeInvoice || r.kodePesanan)}</td><td>${esc(r.namaToko)}</td><td>${esc(r.jenisChannel)}</td><td>${esc(r.status)}</td><td>${esc(String(r.jumlahProduk))}</td><td>Rp${esc(String(r.totalTransaksi))}</td></tr>`; }
+    else if (s.done && !s.ok) html += `<tr class="row-err"><td>${esc(s.order)}</td><td colspan="5">❌ <span style="font-size:12px">${esc(s.error || 'gagal')}</span></td></tr>`;
+    else html += `<tr><td>${esc(s.order)}</td><td colspan="5" style="color:var(--muted);font-size:12px">menunggu…</td></tr>`;
+  }
+  html += '</table></div>';
+  $('#jm-out').innerHTML = html;
+}
+function jmRunSSE(url) {
+  jmSetRunning(true);
+  const es = new EventSource(url); jmES = es;
+  es.addEventListener('listing', (e) => { const d = JSON.parse(e.data); jmRender(d.error ? `Gagal memuat daftar: ${d.error}` : `Memuat daftar pesanan… halaman ${d.page} (cocok ${d.found}/${d.total})`); });
+  es.addEventListener('fatal', (e) => { const d = JSON.parse(e.data); es.close(); jmES = null; jmSetRunning(false); $('#jm-out').innerHTML += `<div class="msg err">❌ ${esc(d.message)}</div>`; });
+  es.addEventListener('progress', (e) => {
+    const d = JSON.parse(e.data);
+    let s = jmState.find((x) => x.order === d.order);
+    if (!s) { s = { order: d.order }; jmState.push(s); }
+    s.started = true;
+    if (d.status === 'scraping') { s.running = true; s.done = false; }
+    else if (d.status === 'done') { s.running = false; s.done = true; s.ok = true; s.row = d.row; jmRows[d.order] = d.row; }
+    else if (d.status === 'error') { s.running = false; s.done = true; s.ok = false; s.error = d.message; jmRows[d.order] = { ok: false, order: d.order, error: d.message }; }
+    jmRender();
+  });
+  es.addEventListener('done', (e) => { es.close(); jmES = null; jmSetRunning(false); jmRender(); jmExportBtn(); const d = JSON.parse(e.data); if (d.pending && d.pending.length) $('#jm-out').innerHTML += `<div class="msg warn">⏸ ${d.pending.length} pesanan belum diproses.</div>`; checkJakmallResume(); });
+  es.onerror = () => { es.close(); jmES = null; jmSetRunning(false); $('#jm-out').innerHTML += '<div class="msg err">❌ Koneksi terputus. Progres tersimpan — klik "▶ Lanjutkan".</div>'; jmExportBtn(); checkJakmallResume(); };
+}
+// Dropdown akun jakmall (instance terpisah dari browser kerja).
+const JM_ACC_KEY = 'scrapweb-jakmall-account';
+function jmSelectedAccount() { const s = $('#jm-account'); return s && s.value ? s.value : null; }
+async function loadJakmallAccounts() {
+  try {
+    const j = await (await fetch('/api/accounts')).json();
+    const accs = (j.accounts || []).filter((a) => (a.platform || '').toLowerCase() === 'jakmall');
+    const sel = $('#jm-account');
+    if (!accs.length) { sel.innerHTML = '<option value="">(belum ada akun jakmall)</option>'; return; }
+    sel.innerHTML = accs.map((a) => `<option value="${esc(a.id)}">🛒 ${esc(a.label)}</option>`).join('');
+    const saved = localStorage.getItem(JM_ACC_KEY);
+    if (saved && accs.some((a) => a.id === saved)) sel.value = saved;
+    sel.onchange = () => { localStorage.setItem(JM_ACC_KEY, sel.value); jmCheckAccount(); };
+    jmCheckAccount();
+  } catch (_) {}
+}
+async function jmCheckAccount() {
+  const acc = jmSelectedAccount(); const pill = $('#jm-acc-status');
+  if (!acc) { pill.textContent = '—'; pill.className = 'pill'; return; }
+  pill.textContent = '⏳ cek…'; pill.className = 'pill';
+  try {
+    const h = await (await fetch('/api/health?account=' + encodeURIComponent(acc))).json();
+    if (h.cdp && h.cdp.ok) { pill.textContent = '● Browser aktif'; pill.className = 'pill on'; }
+    else { pill.textContent = '● Browser mati'; pill.className = 'pill off'; }
+  } catch (_) { pill.textContent = '● ?'; pill.className = 'pill'; }
+}
+$('#jm-btn-addacc').onclick = async () => {
+  const label = prompt('Nama akun jakmall baru (mis. "Jakmall Toko B"):');
+  if (!label || !label.trim()) return;
+  try {
+    const r = await fetch('/api/account/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label: label.trim(), platform: 'jakmall' }) }).then((x) => x.json());
+    if (r.ok) {
+      await loadJakmallAccounts();
+      $('#jm-account').value = r.account.id; localStorage.setItem(JM_ACC_KEY, r.account.id); jmCheckAccount();
+      alert(`Akun "${r.account.label}" dibuat (port ${r.account.port}). Klik "🪟 Buka Browser Akun" lalu login Jakmall di jendela baru.`);
+    } else alert('Gagal: ' + (r.error || ''));
+  } catch (e) { alert('Gagal: ' + e.message); }
+};
+$('#jm-btn-open').onclick = async () => {
+  const acc = jmSelectedAccount();
+  if (!acc) { alert('Belum ada akun jakmall. Tambah dulu lewat "Kelola Akun" (atau di accounts.json).'); return; }
+  const btn = $('#jm-btn-open'); btn.disabled = true; const old = btn.textContent; btn.textContent = 'Membuka…';
+  try {
+    const r = await fetch('/api/account/launch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ account: acc }) }).then((x) => x.json());
+    alert(r.message || (r.ok ? 'Browser dibuka.' : 'Gagal: ' + (r.error || '')));
+  } catch (e) { alert('Gagal: ' + e.message); }
+  btn.disabled = false; btn.textContent = old;
+  setTimeout(jmCheckAccount, 1500);
+};
+$('#jm-orders').addEventListener('input', () => { const n = jmParse($('#jm-orders').value).length; $('#jm-count').textContent = n ? `${n} pesanan` : ''; });
+$('#jm-btn-scrape').onclick = () => {
+  const orders = jmParse($('#jm-orders').value);
+  if (!orders.length) { alert('Isi daftar nomor pesanan terlebih dahulu.'); return; }
+  const acc = jmSelectedAccount();
+  if (!acc) { alert('Pilih akun jakmall dulu.'); return; }
+  $('#jm-resume-panel').style.display = 'none';
+  jmRows = {}; jmState = orders.map((order) => ({ order, started: false, running: false, done: false, ok: false }));
+  jmRender('Menyiapkan…');
+  const p = new URLSearchParams({ orders: orders.join(','), account: acc });
+  if ($('#jm-start').value) p.set('start', $('#jm-start').value);
+  if ($('#jm-end').value) p.set('end', $('#jm-end').value);
+  jmRunSSE('/api/jakmall-scrape?' + p.toString());
+};
+$('#jm-btn-stop').onclick = async () => {
+  $('#jm-btn-stop').disabled = true;
+  try { await fetch('/api/jakmall-stop', { method: 'POST' }); } catch (_) {}
+  if (jmES) { try { jmES.close(); } catch (_) {} jmES = null; }
+  jmSetRunning(false); $('#jm-btn-stop').disabled = false; jmExportBtn();
+  $('#jm-out').innerHTML += '<div class="msg warn">⏸ Dihentikan. Progres tersimpan — klik "▶ Lanjutkan".</div>';
+  checkJakmallResume();
+};
+$('#jm-btn-export').onclick = () => { window.location = '/api/jakmall-export'; };
+async function checkJakmallResume() {
+  const panel = $('#jm-resume-panel');
+  try {
+    const st = await fetch('/api/jakmall-status').then((r) => r.json());
+    if (!st.hasJob || st.finished || !st.pending || !st.pending.length) { panel.style.display = 'none'; jmExportBtn(); return; }
+    $('#jm-resume-info').innerHTML = `⏸ Scrape pesanan sebelumnya belum selesai: <b>${st.doneCount}/${st.total}</b> (✓ ${st.okCount || 0}) — <b>${st.pending.length}</b> belum diproses.`;
+    panel.style.display = '';
+    $('#jm-btn-continue').onclick = () => {
+      panel.style.display = 'none';
+      if (st.rows) st.rows.forEach((r) => { if (r && r.order) jmRows[r.order] = r; });
+      const pend = new Set(st.pending);
+      const all = [...(st.rows || []).map((r) => r.order), ...(st.pending || [])];
+      const seen = new Set(); const ordered = all.filter((o) => o && !seen.has(o) && seen.add(o));
+      jmState = ordered.map((order) => { const row = jmRows[order]; if (pend.has(order)) return { order, done: false }; return { order, done: true, ok: !!(row && row.ok), row: row && row.ok ? row : undefined, error: row && !row.ok ? row.error : undefined }; });
+      jmRender();
+      jmRunSSE('/api/jakmall-continue');
+    };
+    $('#jm-btn-cancel').onclick = async () => { if (!confirm(`Batalkan? Sisa ${st.pending.length} pesanan tidak dilanjutkan.`)) return; await fetch('/api/jakmall-cancel', { method: 'POST' }).catch(() => {}); panel.style.display = 'none'; };
+  } catch (_) { panel.style.display = 'none'; }
+}
+
+loadAccounts().then(() => { refreshStatus(); initBulk(); checkJaknotResume(); checkJakmallResume(); });
+loadJakmallAccounts();
+setInterval(refreshStatus, 8000);
+
+window.addEventListener('pageshow', (e) => {
+  // Dari bfcache (back/forward/restore) → reload fresh agar tidak ada tampilan basi.
+  if (e.persisted) { location.reload(); return; }
+  initBulk();
+  checkJaknotResume();
+  checkJakmallResume();
+});
+</script>
+</body>
+</html>

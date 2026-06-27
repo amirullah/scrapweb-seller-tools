@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Profil & sesi login Vivaldi (RAHASIA — cookie/sesi Tokopedia/Shopee/Jakmall)
+.vivaldi-*
+.vivaldi-*/
+
+# Konfigurasi akun pribadi (pakai accounts.example.json sebagai template)
+accounts.json
+
+# Data hasil scrape (berisi data pesanan/pelanggan)
+data/
+
+# Log & file sementara
+*.log
+server_out.txt
+server_err.txt
+server.log
+*.tmp
+scratchpad/
+
+# Env / kredensial
+.env
+.env.*
+
+# OS
+Thumbs.db
+.DS_Store
